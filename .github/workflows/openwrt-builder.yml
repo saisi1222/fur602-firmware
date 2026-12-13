@@ -20,7 +20,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout build materials
         uses: actions/checkout@v4
@@ -120,6 +120,7 @@ jobs:
           install --version 2>&1 | head -1
           export PATH=/usr/bin:/bin:$PATH
           if ! make defconfig > /tmp/defconfig.log 2>&1; then
+            echo "::error::diag install=$(command -v install) ver=$(install --version 2>&1 | head -1) path=$PATH"
             echo "::error::make defconfig 失败，原因如下"
             grep -E "Build dependency|Prerequisite|Error|error:" /tmp/defconfig.log | while IFS= read -r l; do echo "::error::$l"; done
             tail -5 /tmp/defconfig.log | while IFS= read -r l; do echo "::error::$l"; done
