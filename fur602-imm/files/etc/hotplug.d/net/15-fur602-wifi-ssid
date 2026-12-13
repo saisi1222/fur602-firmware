@@ -1,0 +1,28 @@
+#!/bin/sh
+# 闭源驱动的 wireless 配置由 mtwifi-cfg 的 10-mtwifi-detect 在接口 add 时生成，
+# 而 uci-defaults 跑得更早（那时 /etc/config/wireless 还不存在），所以改为在这里改一次。
+[ "$ACTION" = "add" ] || exit 0
+case "${INTERFACE}" in ra*) ;; *) exit 0 ;; esac
+[ -f /etc/fur602-wifi-ssid ] && exit 0
+[ -s /etc/config/wireless ] || /sbin/wifi config >/dev/null 2>&1
+
+for d in $(uci show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do
+	[ "$(uci -q get wireless.$d.type)" = "mtwifi" ] || continue
+	band=$(uci -q get wireless.$d.band)
+	uci -q set wireless.$d.disabled='0'
+	for s in $(uci show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)\.device='$d'$/\1/p"); do
+		uci -q set wireless.$s.disabled='0'
+		uci -q set wireless.$s.mode='ap'
+		uci -q set wireless.$s.network='lan'
+		uci -q set wireless.$s.encryption='none'
+		case "$band" in
+			2g) uci -q set wireless.$s.ssid='1111' ;;
+			5g) uci -q set wireless.$s.ssid='1111_5G' ;;
+		esac
+	done
+done
+
+uci commit wireless
+touch /etc/fur602-wifi-ssid
+/sbin/wifi reload >/dev/null 2>&1 &
+exit 0
