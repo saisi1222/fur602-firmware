@@ -49,7 +49,6 @@ jobs:
           set -x
           # 直接用 GitHub 镜像（git01.mediatek.com 在 Actions 内经常超时/不可达）
           echo "src-git mtk_openwrt_feed $MTK_FEED_MIRROR" >> feeds.conf.default
-          echo "src-git openclash https://github.com/vernesong/OpenClash.git" >> feeds.conf.default
           cat feeds.conf.default
           if ! timeout 900 ./scripts/feeds update -a; then
             echo "[!] mirror failed -> fallback official"
@@ -139,8 +138,6 @@ jobs:
             "CONFIG_PACKAGE_wifi-dats=y" \
             "CONFIG_PACKAGE_mtwifi-cfg=y" \
             "CONFIG_PACKAGE_luci-app-mtwifi-cfg=y" \
-            "CONFIG_PACKAGE_luci-app-openclash=y" \
-            "CONFIG_PACKAGE_luci-compat=y" \
             "# CONFIG_MTK_WHNAT_SUPPORT is not set" \
             "CONFIG_MTK_MT_WIFI=m" \
             "CONFIG_MTK_CHIP_MT7981=y" \
