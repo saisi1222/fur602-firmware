@@ -96,17 +96,13 @@ jobs:
       - name: Inject FUR-602 device support (DTS + device profile + network)
         run: python3 fur602-imm/inject_device.py openwrt
 
-      - name: Add nft-fullcone package (kernel 6.6 fixed)
-        run: |
-          mkdir -p openwrt/package/nft-fullcone
-          cp -r fur602-imm/package/nft-fullcone/. openwrt/package/nft-fullcone/
-          ls -l openwrt/package/nft-fullcone/
 
       - name: Add uci-defaults (LAN 192.168.110.1 + Wifi + IPv6)
         run: |
           mkdir -p openwrt/files
           cp -r fur602-imm/files/. openwrt/files/
           chmod +x openwrt/files/etc/uci-defaults/*
+          chmod +x openwrt/files/etc/hotplug.d/net/* 2>/dev/null || true
           ls -l openwrt/files/etc/uci-defaults/
 
       - name: Load config (.config)
@@ -128,14 +124,13 @@ jobs:
             make defconfig
           fi
           echo "=== 关键项确认 ==="
-          grep -E "CONFIG_TARGET_DEVICE|CONFIG_PACKAGE_kmod-(nft-fullcone|mediatek_hnat|mt_wifi)|libustream|zram-swap|autoreboot|luci-app-firewall|wifi-dats" .config || true
+          grep -E "CONFIG_TARGET_DEVICE|CONFIG_PACKAGE_kmod-(mediatek_hnat|mt_wifi)|libustream|zram-swap|autoreboot|luci-app-firewall|wifi-dats" .config || true
           # 硬校验：缺一项就直接失败，避免白跑一小时
           fail=0
           for sym in \
             "CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_honor_fur-602=y" \
             "CONFIG_PACKAGE_kmod-mediatek_hnat=y" \
             "CONFIG_PACKAGE_kmod-mt_wifi=y" \
-            "CONFIG_PACKAGE_kmod-nft-fullcone=y" \
             "CONFIG_PACKAGE_zram-swap=y" \
             "CONFIG_PACKAGE_luci-app-autoreboot=y" \
             "CONFIG_PACKAGE_luci-app-firewall=y" \
@@ -162,9 +157,9 @@ jobs:
         working-directory: openwrt
         run: |
           echo "=== 已生成的 kmod 包 ==="
-          find bin/targets -name "kmod-mediatek_hnat*.ipk" -o -name "kmod-mt_wifi*.ipk" -o -name "kmod-nft-fullcone*.ipk" | sort
+          find bin/targets -name "kmod-mediatek_hnat*.ipk" -o -name "kmod-mt_wifi*.ipk" | sort
           fail=0
-          for k in kmod-mediatek_hnat kmod-mt_wifi kmod-nft-fullcone; do
+          for k in kmod-mediatek_hnat kmod-mt_wifi; do
             if ! find bin/targets -name "${k}_*.ipk" | grep -q .; then echo "[FAIL] 未生成 $k"; fail=1; fi
           done
           [ "$fail" = "0" ] || exit 1
