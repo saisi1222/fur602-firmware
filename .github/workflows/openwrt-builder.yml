@@ -139,7 +139,12 @@ jobs:
             "CONFIG_PACKAGE_zram-swap=y" \
             "CONFIG_PACKAGE_luci-app-autoreboot=y" \
             "CONFIG_PACKAGE_luci-app-firewall=y" \
-            "CONFIG_MTK_MT_WIFI=" \
+            "CONFIG_PACKAGE_luci-app-package-manager=y" \
+            "CONFIG_PACKAGE_wifi-dats=y" \
+            "CONFIG_PACKAGE_mtwifi-cfg=y" \
+            "CONFIG_PACKAGE_luci-app-mtwifi-cfg=y" \
+            "# CONFIG_MTK_WHNAT_SUPPORT is not set" \
+            "CONFIG_MTK_MT_WIFI=m" \
             "CONFIG_MTK_CHIP_MT7981=y" \
             "CONFIG_MTK_FIRST_IF_MT7981=y" ; do
             if ! grep -q "^${sym}" .config; then echo "[FAIL] 缺少关键配置: $sym"; fail=1; fi

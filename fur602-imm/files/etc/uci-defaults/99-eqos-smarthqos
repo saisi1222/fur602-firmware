@@ -1,9 +1,0 @@
-#!/bin/sh
-# eqos MTK 硬件 QoS：smarthqos 走 HNAT QDMA 硬件队列做优先级调度，不硬限速
-# download/upload 不能为 0（rate 0 会堵死下行），填 10000M = 不构成瓶颈
-uci -q set eqos.config.enabled='1'
-uci -q set eqos.config.smarthqos='1'
-uci -q set eqos.config.download='10000'
-uci -q set eqos.config.upload='10000'
-uci commit eqos
-exit 0

@@ -3,7 +3,9 @@ define Device/honor_fur-602
   DEVICE_MODEL := FUR-602
   DEVICE_DTS := mt7981b-honor-fur-602
   DEVICE_DTS_DIR := ../dts
-  SUPPORTED_DEVICES += honor,fur-602
+  DEVICE_ALT0_VENDOR := HONOR
+  DEVICE_ALT0_MODEL := FUR-603
+  SUPPORTED_DEVICES := honor,fur-602 honor,fur-603
   DEVICE_PACKAGES := kmod-mt_wifi kmod-conninfra kmod-warp mtwifi-cfg
   UBINIZE_OPTS := -E 5
   BLOCKSIZE := 128k
