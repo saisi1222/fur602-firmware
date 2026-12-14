@@ -92,8 +92,14 @@ jobs:
         working-directory: owrt
         run: |
           if [ -d "$GITHUB_WORKSPACE/files" ]; then
-            cp -rv "$GITHUB_WORKSPACE/files" ./files
+            mkdir -p ./files
+            # 关键：必须用 "src/." 形式，直接 cp -r src ./files 会变成 ./files/files/etc，
+            # OpenWrt 只认 files/etc 这一层，嵌套后 uci-defaults 全部静默失效（已踩）。
+            cp -a "$GITHUB_WORKSPACE/files/." ./files/
             chmod +x ./files/etc/uci-defaults/* 2>/dev/null || true
+            ls -l ./files/etc/uci-defaults/
+            test -f ./files/etc/uci-defaults/98-set-lan-ip \
+              || { echo "::error::uci-defaults 没落到 files/etc（层级错了）"; exit 1; }
           fi
           cp "$GITHUB_WORKSPACE/defconfig/mt7981-honor-fur602.config" .config
           echo "CONFIG_CCACHE=y" >> .config
