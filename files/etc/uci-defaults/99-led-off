@@ -1,0 +1,11 @@
+#!/bin/sh
+# 关闭状态指示灯（green/red :status）
+for s in green:status red:status; do
+	n=$(echo "$s" | tr ':' '_')
+	uci -q set system.led_$n=led
+	uci -q set system.led_$n.sysfs="$s"
+	uci -q set system.led_$n.trigger='none'
+	uci -q set system.led_$n.default='0'
+done
+uci commit system
+exit 0
