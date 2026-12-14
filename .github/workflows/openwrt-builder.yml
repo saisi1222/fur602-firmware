@@ -159,8 +159,11 @@ jobs:
       - name: Build
         working-directory: openwrt
         run: |
-          make -j$(nproc) download
-          make -j$(nproc) || make -j1 V=s
+          set -o pipefail
+          make -j$(nproc) download 2>&1 | tee /tmp/build.log
+          if ! make -j$(nproc) 2>&1 | tee -a /tmp/build.log; then
+            make -j1 V=s 2>&1 | tee -a /tmp/build.log
+          fi
 
       - name: Verify built kmods (hnat + mt_wifi)
         working-directory: openwrt
@@ -202,4 +205,11 @@ jobs:
           echo "=== 磁盘 ==="; df -h || true
           echo "=== 最近构建日志 ==="
           ls -la logs 2>/dev/null || true
-          tail -n 150 logs/*.log 2>/dev/null || true
+          tail -n 40 logs/*.log 2>/dev/null || true
+          echo "=== 构建末尾 25 行 ==="
+          tail -n 25 /tmp/build.log 2>/dev/null || true
+          if [ -f /tmp/build.log ]; then
+            MSG=$(grep -nE "Error [0-9]|error:|make.*Error|No rule to make|failed|undefined reference|cannot find" /tmp/build.log | tail -n 8)
+            [ -z "$MSG" ] && MSG=$(tail -n 12 /tmp/build.log)
+            echo "::error title=Build FAILED::$(echo "$MSG" | tr '\n' ' ' | cut -c1-900)"
+          fi
