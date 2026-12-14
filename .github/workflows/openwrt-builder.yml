@@ -213,7 +213,7 @@ jobs:
           echo "=== 构建末尾 25 行 ==="
           tail -n 25 /tmp/build.log 2>/dev/null || true
           if [ -f /tmp/build.log ]; then
-            MSG=$(grep -nE "Error [0-9]|error:|make.*Error|No rule to make|failed|undefined reference|cannot find" /tmp/build.log | tail -n 8)
+            MSG=$(grep -nE "error:|错误：|undefined reference|cannot find" /tmp/build.log | head -n 5 | cut -c1-260)
             [ -z "$MSG" ] && MSG=$(tail -n 12 /tmp/build.log)
             echo "::error title=Build FAILED::$(echo "$MSG" | tr '\n' ' ' | cut -c1-900)"
           fi
