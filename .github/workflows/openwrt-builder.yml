@@ -47,55 +47,11 @@ jobs:
           git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" openwrt
           cd openwrt && git log -1 --format='HEAD=%H%ndate=%ad%nsubject=%s'
 
-      - name: Add MTK feed + 24.10 patches (kmod-mediatek_hnat 等)
+      - name: Update & install feeds
         working-directory: openwrt
         run: |
-          set -x
-          # 直接用 GitHub 镜像（git01.mediatek.com 在 Actions 内经常超时/不可达）
-          echo "src-git mtk_openwrt_feed $MTK_FEED_MIRROR" >> feeds.conf.default
-          cat feeds.conf.default
-          if ! timeout 900 ./scripts/feeds update -a; then
-            echo "[!] mirror failed -> fallback official"
-            sed -i "s|$MTK_FEED_MIRROR|$MTK_FEED_OFFICIAL|" feeds.conf.default
-            ./scripts/feeds update -a
-          fi
-          ./scripts/feeds install -a || true
-          ls -d feeds/mtk_openwrt_feed 2>/dev/null && ls feeds/mtk_openwrt_feed || echo "FEED MISSING"
-          if [ -d ./feeds/mtk_openwrt_feed/24.10 ]; then
-            # 关键（踩过的坑）：只拷 tools。
-            #   files/target 里带 files-6.6/arch/arm64/boot/dts/mediatek/mt7988d-rfb.dts，
-            #   它会覆盖内核树同名文件，导致源码自带补丁
-            #   target/linux/mediatek/patches-6.6/999-3027-dts-88d-option-type-2-support.patch
-            #   Hunk #1 FAILED -> target/linux 编译中断（run 37964085004 就是这个）。
-            #   files/package/mtk 也会覆盖源码自带的闭源 mt_wifi（源码 package/mtk 已有），
-            #   覆盖后 Kconfig 与 defconfig 对不上，无线驱动会消失。两者都不拷。
-            cp -af ./feeds/mtk_openwrt_feed/24.10/files/tools/. ./tools/ 2>/dev/null || true
-            echo "[i] copied: 24.10/files/tools -> tools/ (xxhash)"
-            # 只应用 08xx（tools/sdk 类）。其余全部跳过，实测证据：
-            #   - files/target 里的 mt7988* dts/dtso 覆盖 -> 999-3027 Hunk FAILED（run 37964085004）
-            #   - patches-base/1002 往源码自带的 mt7988a-rfb-emmc.dtso 再插两组 fragment
-            #     -> dtc: ERROR (duplicate_node_names) /fragment@1（run 37969444155）
-            #   padavanonly 这份源码已把 MTK feed 内容整合进来（自带 package/mtk、files-6.6），
-            #   再叠 feed 的 dts/image 补丁必然重复。feed 只用来提供包定义。
-            for file in $(find ./feeds/mtk_openwrt_feed/24.10/patches-base -name "*.patch" | sort); do
-              base=$(basename "$file")
-              case "$base" in
-                08*) ;;
-                *) echo "  [skip] 源码已整合，重复应用会破坏 dts/image: $base"; continue;;
-              esac
-              if patch -p1 --dry-run --forward -i "$file" >/dev/null 2>&1; then
-                patch -p1 --forward -i "$file" >/dev/null && echo "  [ok]   $file" || echo "  [warn] $file"
-              else
-                echo "  [skip] cannot apply cleanly: $base"
-              fi
-            done
-          else
-            echo "  [warn] feeds/mtk_openwrt_feed/24.10 not found"
-          fi
-          # 删掉与 mt7981/602 无关、且易受 dts 版本影响的 mt7988d 补丁（只给 mt7988d-rfb.dts 加 pcie option_type）
-          rm -f target/linux/mediatek/patches-6.6/999-3027-dts-88d-option-type-2-support.patch
-          ls target/linux/mediatek/patches-6.6/ | grep -c "patch$" || true
-          ./scripts/feeds install -a || true
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
 
       - name: Inject FUR-602 device support (DTS + device profile + network)
         run: python3 fur602-imm/inject_device.py openwrt
@@ -150,6 +106,7 @@ jobs:
             "CONFIG_PACKAGE_luci-app-package-manager=y" \
             "CONFIG_PACKAGE_wifi-dats=y" \
             "CONFIG_PACKAGE_mtwifi-cfg=y" \
+            "# CONFIG_PACKAGE_kmod-mt7915e is not set" \
             "CONFIG_PACKAGE_luci-app-mtwifi-cfg=y" \
             "CONFIG_MTK_WHNAT_SUPPORT=m" \
             "CONFIG_MTK_MT_WIFI=m" \
