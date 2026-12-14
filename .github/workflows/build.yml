@@ -104,15 +104,27 @@ jobs:
           cp "$GITHUB_WORKSPACE/defconfig/mt7981-honor-fur602.slim.config" .config
           echo "CONFIG_CCACHE=y" >> .config
           echo "CONFIG_CCACHE_DIR=\"$HOME/.ccache\"" >> .config
-          make defconfig
+          make defconfig 2>&1 | tee /tmp/defconfig.log
+          if grep -q 'recursive dependency detected' /tmp/defconfig.log; then
+            echo "::error::kconfig 仍有递归依赖，.config 求值不完整，拒绝继续"
+            grep -A1 'recursive dependency detected' /tmp/defconfig.log | head -20
+            exit 1
+          fi
           # 二次确认最终 .config
           grep -q '^CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_honor_fur-602=y' .config \
             || { echo "::error::honor_fur-602 未进入最终 .config"; exit 1; }
           grep -q '^CONFIG_PACKAGE_kmod-mt_wifi=y' .config \
             || { echo "::error::闭源 mt_wifi 未启用"; exit 1; }
-          for sym in kmod-mediatek_hnat luci-app-firewall dnsmasq firewall4 luci-app-package-manager zram-swap; do
+          for sym in kmod-mediatek_hnat luci-base luci-app-firewall firewall4 luci-app-package-manager zram-swap dropbear uhttpd ppp-mod-pppoe; do
             grep -q "^CONFIG_PACKAGE_${sym}=y" .config || { echo "::error::精简后丢了 ${sym}"; exit 1; }
           done
+          grep -qE "^CONFIG_PACKAGE_(dnsmasq|dnsmasq-full)=y" .config \
+            || { echo "::error::精简后没有 DNS/DHCP 服务"; exit 1; }
+          if grep -qE '^CONFIG_PACKAGE_(dnsdist|snort3|knot-resolver|openappid)=y' .config; then
+            echo "::error::递归依赖包被拉进来了，defconfig 求值已污染"; exit 1
+          fi
+          echo "--- 最终包数 ---"
+          grep -c '^CONFIG_PACKAGE_.*=y' .config || true
           test -f ./files/etc/config/wireless || { echo "::error::无线预制配置没进 files"; exit 1; }
           if grep -qE '^CONFIG_PACKAGE_kmod-mt7915e=y' .config; then
             echo "::error::开源 mt76 混入，会与 mt_wifi 冲突"; exit 1
