@@ -18,6 +18,10 @@ env:
   MTK_FEED_OFFICIAL: https://git01.mediatek.com/openwrt/feeds/mtk-openwrt-feeds
   MTK_FEED_MIRROR: https://github.com/GainStrongService/mtk-openwrt-feeds.git
 
+concurrency:
+  group: fur602-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-22.04
