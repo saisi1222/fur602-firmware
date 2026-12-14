@@ -151,7 +151,7 @@ jobs:
             "CONFIG_PACKAGE_wifi-dats=y" \
             "CONFIG_PACKAGE_mtwifi-cfg=y" \
             "CONFIG_PACKAGE_luci-app-mtwifi-cfg=y" \
-            "# CONFIG_MTK_WHNAT_SUPPORT is not set" \
+            "CONFIG_MTK_WHNAT_SUPPORT=m" \
             "CONFIG_MTK_MT_WIFI=m" \
             "CONFIG_MTK_CHIP_MT7981=y" \
             "CONFIG_MTK_FIRST_IF_MT7981=y" ; do
