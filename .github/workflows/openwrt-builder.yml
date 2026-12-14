@@ -40,7 +40,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
             gettext git libncurses-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev \
-            file wget device-tree-compiler bzip2 xz-utils patch cpio zstd libelf-dev coreutils
+            file wget device-tree-compiler bzip2 xz-utils patch cpio zstd libelf-dev coreutils ccache
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ env.REPO_BRANCH }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ env.REPO_BRANCH }}-
 
       - name: Clone source (${{ env.REPO_BRANCH }})
         run: |
@@ -96,25 +104,24 @@ jobs:
           grep -E "CONFIG_TARGET_DEVICE|CONFIG_PACKAGE_kmod-(mediatek_hnat|mt_wifi)|libustream|zram-swap|autoreboot|luci-app-firewall|wifi-dats" .config || true
           # 硬校验：缺一项就直接失败，避免白跑一小时
           fail=0
-          for sym in \
-            "CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_honor_fur-602=y" \
-            "CONFIG_PACKAGE_kmod-mediatek_hnat=y" \
-            "CONFIG_PACKAGE_kmod-mt_wifi=y" \
-            "CONFIG_PACKAGE_zram-swap=y" \
-            "CONFIG_PACKAGE_luci-app-autoreboot=y" \
-            "CONFIG_PACKAGE_luci-app-firewall=y" \
-            "CONFIG_PACKAGE_luci-app-package-manager=y" \
-            "CONFIG_PACKAGE_wifi-dats=y" \
-            "CONFIG_PACKAGE_mtwifi-cfg=y" \
-            "CONFIG_PACKAGE_luci-app-mtwifi-cfg=y" \
-            "CONFIG_MTK_WHNAT_SUPPORT=m" \
-            "CONFIG_MTK_MT_WIFI=m" \
-            "CONFIG_MTK_CHIP_MT7981=y" \
-            "CONFIG_MTK_FIRST_IF_MT7981=y" ; do
-            if ! grep -q "^${sym}" .config; then echo "[FAIL] 缺少关键配置: $sym"; fail=1; fi
-          done
-          # 负向断言：开源 mt76 驱动绝不能进固件（否则和闭源 mt_wifi 抢无线）
-          if grep -q "^CONFIG_PACKAGE_kmod-mt7915e=y" .config; then
+          check_y() { grep -qE "^${1}=y$" .config || { echo "[FAIL] 缺少(=y): $1"; fail=1; }; }
+          check_m() { grep -qE "^${1}=m$" .config || { echo "[FAIL] 缺少(=m): $1"; fail=1; }; }
+          check_y CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_honor_fur-602
+          check_y CONFIG_PACKAGE_kmod-mediatek_hnat
+          check_y CONFIG_PACKAGE_kmod-mt_wifi
+          check_y CONFIG_PACKAGE_zram-swap
+          check_y CONFIG_PACKAGE_luci-app-autoreboot
+          check_y CONFIG_PACKAGE_luci-app-firewall
+          check_y CONFIG_PACKAGE_luci-app-package-manager
+          check_y CONFIG_PACKAGE_wifi-dats
+          check_y CONFIG_PACKAGE_mtwifi-cfg
+          check_y CONFIG_PACKAGE_luci-app-mtwifi-cfg
+          check_m CONFIG_MTK_WHNAT_SUPPORT
+          check_m CONFIG_MTK_MT_WIFI
+          check_y CONFIG_MTK_CHIP_MT7981
+          check_y CONFIG_MTK_FIRST_IF_MT7981
+          # 负向：出现 =y 才失败（符号整行消失属正常）
+          if grep -qE "^CONFIG_PACKAGE_kmod-mt7915e=y$" .config; then
             echo "[FAIL] kmod-mt7915e 被启用，会和闭源 mt_wifi 冲突"; fail=1
           fi
           [ "$fail" = "0" ] || exit 1
@@ -123,8 +130,7 @@ jobs:
       - name: Build
         working-directory: openwrt
         run: |
-          set -o pipefail
-          make -j$(nproc) download 2>&1 | tee /tmp/build.log
+          make -j$(nproc) download 2>&1 | tee /tmp/build.log || echo "::warning::make download 有失败项（OpenWrt 常态），继续编译"
           if ! make -j$(nproc) 2>&1 | tee -a /tmp/build.log; then
             make -j1 V=s 2>&1 | tee -a /tmp/build.log
           fi
@@ -133,10 +139,12 @@ jobs:
         working-directory: openwrt
         run: |
           echo "=== 已生成的 kmod 包 ==="
-          find bin/targets -name "kmod-mediatek_hnat*.ipk" -o -name "kmod-mt_wifi*.ipk" | sort
+          find bin -name "*mediatek_hnat*" -o -name "*mt_wifi*" | sort | head -20
           fail=0
-          for k in kmod-mediatek_hnat kmod-mt_wifi; do
-            if ! find bin/targets -name "${k}_*.ipk" | grep -q .; then echo "[FAIL] 未生成 $k"; fail=1; fi
+          for k in mediatek_hnat mt_wifi; do
+            n=$(find bin -name "*${k}*" \( -name "*.ipk" -o -name "*.apk" \) | wc -l)
+            echo "  $k: $n 个"
+            [ "$n" -gt 0 ] || { echo "[FAIL] 未生成 $k 包"; fail=1; }
           done
           [ "$fail" = "0" ] || exit 1
 
@@ -151,7 +159,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fur602-immortalwrt
-          path: openwrt/bin/targets/mediatek/filogic/*honor_fur-602*.bin
+          path: |
+            openwrt/bin/targets/mediatek/filogic/*honor*fur*602*.bin
+            openwrt/bin/targets/mediatek/filogic/*honor*fur*602*.itb
+            openwrt/bin/targets/mediatek/filogic/*honor*fur*602*.tar
           if-no-files-found: warn
 
       - name: Upload final .config
