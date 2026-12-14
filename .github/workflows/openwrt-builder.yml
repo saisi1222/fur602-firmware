@@ -106,7 +106,6 @@ jobs:
             "CONFIG_PACKAGE_luci-app-package-manager=y" \
             "CONFIG_PACKAGE_wifi-dats=y" \
             "CONFIG_PACKAGE_mtwifi-cfg=y" \
-            "# CONFIG_PACKAGE_kmod-mt7915e is not set" \
             "CONFIG_PACKAGE_luci-app-mtwifi-cfg=y" \
             "CONFIG_MTK_WHNAT_SUPPORT=m" \
             "CONFIG_MTK_MT_WIFI=m" \
@@ -114,6 +113,10 @@ jobs:
             "CONFIG_MTK_FIRST_IF_MT7981=y" ; do
             if ! grep -q "^${sym}" .config; then echo "[FAIL] 缺少关键配置: $sym"; fail=1; fi
           done
+          # 负向断言：开源 mt76 驱动绝不能进固件（否则和闭源 mt_wifi 抢无线）
+          if grep -q "^CONFIG_PACKAGE_kmod-mt7915e=y" .config; then
+            echo "[FAIL] kmod-mt7915e 被启用，会和闭源 mt_wifi 冲突"; fail=1
+          fi
           [ "$fail" = "0" ] || exit 1
           cp .config ../config-final.txt
 
