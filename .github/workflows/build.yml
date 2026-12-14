@@ -101,7 +101,7 @@ jobs:
             test -f ./files/etc/uci-defaults/98-set-lan-ip \
               || { echo "::error::uci-defaults 没落到 files/etc（层级错了）"; exit 1; }
           fi
-          cp "$GITHUB_WORKSPACE/defconfig/mt7981-honor-fur602.config" .config
+          cp "$GITHUB_WORKSPACE/defconfig/mt7981-honor-fur602.slim.config" .config
           echo "CONFIG_CCACHE=y" >> .config
           echo "CONFIG_CCACHE_DIR=\"$HOME/.ccache\"" >> .config
           make defconfig
@@ -110,6 +110,10 @@ jobs:
             || { echo "::error::honor_fur-602 未进入最终 .config"; exit 1; }
           grep -q '^CONFIG_PACKAGE_kmod-mt_wifi=y' .config \
             || { echo "::error::闭源 mt_wifi 未启用"; exit 1; }
+          for sym in kmod-mediatek_hnat luci-app-firewall dnsmasq firewall4 luci-app-package-manager zram-swap; do
+            grep -q "^CONFIG_PACKAGE_${sym}=y" .config || { echo "::error::精简后丢了 ${sym}"; exit 1; }
+          done
+          test -f ./files/etc/config/wireless || { echo "::error::无线预制配置没进 files"; exit 1; }
           if grep -qE '^CONFIG_PACKAGE_kmod-mt7915e=y' .config; then
             echo "::error::开源 mt76 混入，会与 mt_wifi 冲突"; exit 1
           fi
